@@ -1,5 +1,5 @@
 {
-    "version":  "0.0.12",
+    "version":  "0.0.13",
     "baseUrl":  "https://raw.githubusercontent.com/bbilbeis/pc-helper-updates/main",
     "files":  [
                   "server.js",

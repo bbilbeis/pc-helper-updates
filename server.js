@@ -1364,6 +1364,30 @@ async function getResponses(p, provider) {
         nodes = [...document.querySelectorAll('main .markdown, main .prose, main [class*="markdown"]')]
           .filter(el => !el.closest('[data-message-author-role="user"], [data-turn="user"]'));
       }
+      if (nodes.length === 0) {
+        const pres = [...document.querySelectorAll('main pre')];
+        if (pres.length > 0) {
+          nodes = pres.map(pre =>
+            pre.closest('article, [class*="turn"], [class*="message"], [class*="response"]') ||
+            pre.parentElement ||
+            pre
+          );
+        }
+      }
+      if (nodes.length === 0) {
+        const mainEl = document.querySelector('main');
+        const allCode = extractCodeBlocks(mainEl || document);
+        if (allCode.length > 0) {
+          return {
+            items: [{
+              text: allCode.join('\n\n'),
+              html: '',
+              codeBlocks: allCode,
+              suggestions: []
+            }]
+          };
+        }
+      }
     } else {
       nodes = [...document.querySelectorAll('model-response')];
       if (nodes.length === 0) {
