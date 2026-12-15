@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PC Helper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
+    --surface-subtle: #F1F5F9;
+    --border: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --accent: #2563EB;
+    --accent-hover: #1D4ED8;
+    --accent-soft: #EFF6FF;
+    --text: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --success: #16A34A;
+    --success-soft: #F0FDF4;
+    --warning: #D97706;
+    --danger: #DC2626;
+    --danger-soft: #FEF2F2;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+    --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.10), 0 2px 6px rgba(15, 23, 42, 0.05);
+    --ease: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html, body {
+    margin: 0; height: 100%;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+  }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  header {
+    background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border); padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; z-index: 20;
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-icon {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .brand-text { display: flex; flex-direction: column; min-width: 0; }
+  .brand-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+  .status-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); transition: background var(--ease); }
+  .status-dot.ready { background: var(--success); }
+  .status-dot.error { background: var(--danger); }
+
+  .header-actions { display: flex; align-items: center; gap: 8px; position: relative; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-family: inherit; font-size: 13.5px; font-weight: 500;
+    padding: 8px 13px; border-radius: var(--radius-md);
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    cursor: pointer; box-shadow: var(--shadow-sm);
+    transition: transform var(--ease), background var(--ease), border-color var(--ease), box-shadow var(--ease);
+    user-select: none;
+  }
+  .btn:hover:not(:disabled) { background: var(--surface-subtle); border-color: var(--border-strong); transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #FFFFFF; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25); }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.30); }
+  .btn-danger-outline { color: var(--danger); border-color: #FECACA; background: var(--surface); }
+  .btn-danger-outline:hover:not(:disabled) { background: var(--danger-soft); border-color: #FCA5A5; }
+  .btn-sm { padding: 6px 10px; font-size: 12.5px; border-radius: 9px; }
+
+  .icon-btn {
+    width: 34px; height: 34px; padding: 0; border-radius: 10px;
+    border: 1px solid transparent; background: transparent; color: var(--text-muted);
+    display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+    transition: background var(--ease), color var(--ease), transform var(--ease);
+  }
+  .icon-btn:hover { background: var(--surface-subtle); color: var(--accent); }
+  .icon-btn:active { transform: scale(0.94); }
+
+  /* Live Usage + Active Account Pill */
+  .usage-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 7px 12px; border-radius: var(--radius-md);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); font-family: inherit; font-size: 13px; font-weight: 500;
+    cursor: pointer; box-shadow: var(--shadow-sm);
+    transition: transform var(--ease), border-color var(--ease), background var(--ease);
+    font-variant-numeric: tabular-nums;
+  }
+  .usage-pill:hover { background: var(--surface-subtle); border-color: var(--border-strong); transform: translateY(-1px); }
+  .usage-pill:active { transform: scale(0.98); }
+  .acct-tag {
+    font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .usage-mini-bar { width: 32px; height: 6px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; }
+  .usage-mini-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 300ms ease, background 300ms ease; }
+  .usage-mini-fill.warn { background: var(--warning); }
+  .usage-mini-fill.high { background: var(--danger); }
+  .usage-sep { color: var(--border-strong); }
+  .usage-muted { color: var(--text-muted); font-weight: 400; }
+
+  /* Popovers */
+  .popover {
+    position: absolute; top: calc(100% + 8px); right: 0; width: 350px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+    padding: 15px; display: flex; flex-direction: column; gap: 14px;
+    opacity: 0; transform: translateY(-6px) scale(0.98); pointer-events: none;
+    transition: opacity var(--ease), transform var(--ease); z-index: 50;
+  }
+  .popover.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .pop-head { display: flex; align-items: center; justify-content: space-between; }
+  .pop-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .pop-field { display: flex; flex-direction: column; gap: 6px; }
+  .pop-label { font-size: 13px; font-weight: 500; color: var(--text); }
+  .pop-select {
+    width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font-family: inherit; font-size: 13px; outline: none;
+  }
+  .pop-select:focus { border-color: var(--accent); }
+  .pop-switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+  .pop-switch-desc { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+  .pop-divider { height: 1px; background: var(--border); }
+
+  /* Account Slots Grid inside Advanced */
+  .slot-list { display: flex; flex-direction: column; gap: 6px; }
+  .slot-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); font-size: 12.5px;
+  }
+  .slot-row.active { border-color: #93C5FD; background: var(--accent-soft); }
+  .slot-info { flex: 1; min-width: 0; }
+  .slot-name { font-weight: 500; color: var(--text); }
+  .slot-meta { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .slot-actions .btn-sm { padding: 5px 8px; font-size: 12px; }
+
+  /* Usage Card Details */
+  .usage-metric { display: flex; flex-direction: column; gap: 6px; }
+  .usage-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13.5px; }
+  .usage-row strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .usage-track { width: 100%; height: 8px; border-radius: 999px; background: var(--surface-subtle); overflow: hidden; }
+  .usage-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--accent); transition: width 300ms ease, background 300ms ease; }
+  .usage-fill.warn { background: var(--warning); }
+  .usage-fill.high { background: var(--danger); }
+  .usage-reset { font-size: 12px; color: var(--text-muted); }
+  .usage-foot { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text-muted); }
+
+  main { flex: 1; overflow-y: auto; padding: 24px 20px 12px; scroll-behavior: smooth; }
+  .container { max-width: 820px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  .empty-state { margin: 36px auto 12px; text-align: center; max-width: 640px; animation: fadeUp 300ms ease-out; }
+  .empty-icon {
+    width: 52px; height: 52px; border-radius: 16px; background: var(--surface);
+    border: 1px solid var(--border); box-shadow: var(--shadow-md); color: var(--accent);
+    display: grid; place-items: center; margin: 0 auto 16px;
+  }
+  .empty-state h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .empty-state p { font-size: 15px; color: var(--text-secondary); margin: 0 0 26px; line-height: 1.5; }
+
+  .starter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; text-align: left; }
+  @media (max-width: 600px) { .starter-grid { grid-template-columns: 1fr; } }
+  .starter-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px;
+    cursor: pointer; box-shadow: var(--shadow-sm); text-align: left; font-family: inherit; width: 100%;
+    transition: transform var(--ease), border-color var(--ease), box-shadow var(--ease);
+  }
+  .starter-card:hover { transform: translateY(-2px); border-color: #93C5FD; box-shadow: var(--shadow-md); }
+  .starter-card:active { transform: scale(0.98); }
+  .starter-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex-shrink: 0; }
+  .starter-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .starter-sub { font-size: 12.5px; color: var(--text-muted); line-height: 1.4; }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .msg { font-size: 14.5px; line-height: 1.65; user-select: text; word-wrap: break-word; animation: fadeUp 220ms ease-out; }
+  .msg.user {
+    align-self: flex-end; max-width: 78%; background: var(--accent); color: #FFFFFF;
+    padding: 12px 16px; border-radius: 16px 16px 4px 16px;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.20); white-space: pre-wrap;
+  }
+  .msg.ai {
+    align-self: flex-start; width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 18px 20px; box-shadow: var(--shadow-sm); color: var(--text);
+  }
+  .msg.ai.plain { white-space: pre-wrap; }
+  .msg.error {
+    align-self: flex-start; width: 100%; background: var(--danger-soft);
+    border: 1px solid #FECACA; color: #991B1B; padding: 14px 16px;
+    border-radius: var(--radius-md); display: flex; align-items: center; gap: 10px;
+  }
+
+  .msg.ai h1, .msg.ai h2, .msg.ai h3, .msg.ai h4 { color: var(--text); font-weight: 600; letter-spacing: -0.015em; margin: 18px 0 8px 0; line-height: 1.35; }
+  .msg.ai h1:first-child, .msg.ai h2:first-child, .msg.ai h3:first-child { margin-top: 0; }
+  .msg.ai h1 { font-size: 1.25em; } .msg.ai h2 { font-size: 1.12em; } .msg.ai h3 { font-size: 1.03em; }
+  .msg.ai p { margin: 0 0 12px 0; } .msg.ai p:last-child { margin-bottom: 0; }
+  .msg.ai strong, .msg.ai b { color: var(--text); font-weight: 600; }
+  .msg.ai ul, .msg.ai ol { margin: 6px 0 14px 0; padding-left: 20px; }
+  .msg.ai li { margin-bottom: 6px; color: var(--text-secondary); }
+  .msg.ai li strong { color: var(--text); }
+  .msg.ai a { color: var(--accent); text-decoration: none; font-weight: 500; }
+  .msg.ai a:hover { text-decoration: underline; }
+  .msg.ai hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .msg.ai blockquote { border-left: 3px solid var(--accent); background: var(--bg); margin: 10px 0; padding: 8px 14px; border-radius: 0 8px 8px 0; color: var(--text-secondary); }
+  .msg.ai code { font-family: "JetBrains Mono", Consolas, monospace; font-size: 0.86em; background: var(--surface-subtle); color: #0F172A; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); }
+  .msg.ai pre { background: #0F172A; color: #E2E8F0; border-radius: var(--radius-md); padding: 14px 16px; overflow-x: auto; margin: 12px 0; }
+  .msg.ai pre code { background: transparent; border: none; color: inherit; padding: 0; font-size: 12.5px; line-height: 1.55; }
+  .msg.ai table { width: 100%; border-collapse: collapse; margin: 12px 0 16px 0; font-size: 13.5px; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border); }
+  .msg.ai th, .msg.ai td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .msg.ai th { background: var(--bg); color: var(--text); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+  .msg.ai tr:last-child td { border-bottom: none; }
+  .msg.ai tr:hover td { background: #F8FAFC; }
+
+  .picker-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .suggestions-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; animation: fadeUp 220ms ease-out; }
+  .chip-btn {
+    display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-secondary); font-family: inherit; font-size: 13px; font-weight: 500;
+    padding: 7px 13px; border-radius: 999px; cursor: pointer; box-shadow: var(--shadow-sm);
+    transition: transform var(--ease), border-color var(--ease), color var(--ease), background var(--ease);
+  }
+  .chip-btn:hover { border-color: #93C5FD; color: var(--accent); background: var(--accent-soft); transform: translateY(-1px); }
+  .chip-btn:active { transform: scale(0.98); }
+
+  details.step {
+    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-md); padding: 10px 14px; font-size: 13px;
+    color: var(--text-secondary); box-shadow: var(--shadow-sm); animation: fadeUp 200ms ease-out;
+  }
+  details.step summary { cursor: pointer; font-weight: 500; color: var(--text); display: flex; align-items: center; gap: 8px; list-style: none; }
+  details.step summary::-webkit-details-marker { display: none; }
+  .step-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: var(--success-soft); color: var(--success); }
+  .step-badge.err { background: var(--danger-soft); color: var(--danger); }
+  details.step pre { background: #0F172A; color: #CBD5E1; padding: 12px; border-radius: 10px; overflow-x: auto; margin: 10px 0 0 0; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; line-height: 1.5; }
+
+  .approval, .question-card {
+    width: 100%; background: var(--surface); border: 1px solid #FDE68A; border-left: 4px solid var(--warning);
+    border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-md); animation: fadeUp 220ms ease-out;
+  }
+  .question-card { border-color: #BFDBFE; border-left-color: var(--accent); }
+  .approval-head { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14.5px; color: #92400E; margin-bottom: 6px; }
+  .question-card .approval-head { color: #1E3A8A; }
+  .approval-desc { font-size: 13.5px; color: var(--text-secondary); margin: 0 0 12px; line-height: 1.5; }
+  .approval details { margin-bottom: 14px; font-size: 12.5px; color: var(--text-muted); }
+  .approval summary { cursor: pointer; font-weight: 500; }
+  .approval pre { background: #0F172A; color: #FDE68A; padding: 10px 12px; border-radius: 10px; overflow-x: auto; font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; max-height: 200px; margin: 8px 0 0; }
+  .approval-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .skeleton-card {
+    display: none; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm); animation: fadeUp 200ms ease-out;
+  }
+  .skeleton-card.active { display: block; }
+  .skeleton-label { font-size: 13px; font-weight: 500; color: var(--accent); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .skel-line { height: 11px; border-radius: 6px; background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; margin-bottom: 9px; }
+  .skel-line.w-75 { width: 75%; } .skel-line.w-55 { width: 55%; margin-bottom: 0; }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  .progress-card {
+    display: none; background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 14px 16px; box-shadow: var(--shadow-md); animation: fadeUp 200ms ease-out;
+  }
+  .progress-card.active { display: block; }
+  .progress-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .progress-detail { font-size: 13.5px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .progress-timer { font-size: 12.5px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .progress-track { width: 100%; height: 7px; background: var(--surface-subtle); border-radius: 999px; overflow: hidden; }
+  .progress-bar { height: 100%; width: 35%; background: var(--accent); border-radius: 999px; transition: width 250ms ease-out; }
+  .progress-bar.indeterminate { animation: slide 1.3s infinite ease-in-out; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+
+  footer { padding: 12px 20px 18px; background: linear-gradient(to top, var(--bg) 75%, rgba(248, 250, 252, 0)); }
+  .composer-wrap { max-width: 820px; margin: 0 auto; }
+  .composer {
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px;
+    padding: 8px 10px; display: flex; align-items: flex-end; gap: 6px;
+    box-shadow: var(--shadow-md); transition: border-color var(--ease), box-shadow var(--ease);
+  }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12), var(--shadow-md); }
+  .composer.invalid { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12); }
+
+  textarea#input {
+    flex: 1; border: none; outline: none; resize: none; background: transparent;
+    color: var(--text); font-family: inherit; font-size: 14.5px; line-height: 1.5;
+    min-height: 24px; max-height: 180px; padding: 6px 4px; overflow-y: hidden;
+  }
+  textarea#input::placeholder { color: var(--text-muted); }
+
+  .composer-meta { display: flex; justify-content: space-between; align-items: center; padding: 6px 6px 0; font-size: 12px; color: var(--text-muted); min-height: 20px; }
+  .inline-err { color: var(--danger); font-weight: 500; }
+
+  #toasts { position: fixed; bottom: 92px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 100; pointer-events: none; }
+  .toast { background: #0F172A; color: #FFFFFF; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 500; box-shadow: var(--shadow-lg); animation: toastIn 220ms ease-out; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon"><i data-lucide="laptop-minimal" style="width:18px;height:18px;"></i></div>
+      <div class="brand-text">
+        <span class="brand-title">PC Helper</span>
+        <span class="status-pill">
+          <span id="dot" class="status-dot"></span>
+          <span id="statusText">Connecting...</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button id="usageBtn" class="usage-pill" aria-expanded="false" aria-controls="usageMenu" title="View active account & usage limits">
+        <span id="acctTag" class="acct-tag">Gemini #1</span>
+        <div id="usageMiniBar" class="usage-mini-bar"><div id="usageMiniFill" class="usage-mini-fill"></div></div>
+        <span id="usagePillText">--</span>
+      </button>
+
+      <div id="usageMenu" class="popover" role="dialog" aria-label="Usage limits">
+        <div class="pop-head">
+          <span id="usageMenuTitle" class="pop-title">Usage Limits</span>
+          <button id="refreshUsageBtn" class="icon-btn" style="width:28px;height:28px;" title="Refresh usage">
+            <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i>
+          </button>
+        </div>
+
+        <div id="geminiUsageBody" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="usage-metric">
+            <div class="usage-row">
+              <span id="curLabel">Current usage</span>
+              <strong id="curPct">--</strong>
+            </div>
+            <div class="usage-track"><div id="curFill" class="usage-fill"></div></div>
+            <div id="curReset" class="usage-reset">Checking...</div>
+          </div>
+
+          <div class="usage-metric">
+            <div class="usage-row">
+              <span>Weekly limit</span>
+              <strong id="wkPct">--</strong>
+            </div>
+            <div class="usage-track"><div id="wkFill" class="usage-fill"></div></div>
+            <div id="wkReset" class="usage-reset">Checking...</div>
+          </div>
+        </div>
+
+        <div id="chatgptUsageBody" style="display:none;font-size:13px;color:var(--text-secondary);line-height:1.5;">
+          Using ChatGPT automatically while Gemini is at 100%. I will auto-switch if this account reaches its limit or when Gemini resets.
+        </div>
+
+        <div class="pop-divider"></div>
+        <div class="usage-foot">
+          <span id="usageUpdated">Not updated yet</span>
+        </div>
+      </div>
+
+      <button id="newBtn" class="btn">
+        <i data-lucide="plus" style="width:15px;height:15px;"></i>
+        New
+      </button>
+      <button id="advBtn" class="btn" aria-expanded="false" aria-controls="advMenu">
+        <i data-lucide="sliders-horizontal" style="width:15px;height:15px;"></i>
+        Advanced
+      </button>
+
+      <div id="advMenu" class="popover" role="dialog" aria-label="Advanced settings">
+        <div class="pop-title">Advanced Settings</div>
+
+        <div class="pop-field">
+          <label class="pop-label" for="mode">Assistant Mode</label>
+          <select id="mode" class="pop-select">
+            <option value="fix">PC Helper (Checks &amp; Fixes PC)</option>
+            <option value="chat">Chat Only (Answers Only)</option>
+          </select>
+        </div>
+
+        <div class="pop-field">
+          <label class="pop-label" for="thinkingLevel">Thinking Level (Gemini &amp; ChatGPT)</label>
+          <select id="thinkingLevel" class="pop-select">
+            <option value="high">High (Recommended)</option>
+            <option value="medium">Medium</option>
+          </select>
+        </div>
+
+        <label class="pop-switch">
+          <div>
+            <div class="pop-label">Auto-approve changes</div>
+            <div class="pop-switch-desc">Run fixes automatically without asking first</div>
+          </div>
+          <input type="checkbox" id="autoRunAll" />
+        </label>
+
+        <div class="pop-divider"></div>
+        <div class="pop-title">AI Accounts (Auto-Failover)</div>
+        <div id="slotList" class="slot-list"></div>
+
+        <div class="pop-divider"></div>
+        <button id="openPsHeaderBtn" class="btn btn-sm" style="width:100%;">
+          <i data-lucide="terminal" style="width:14px;height:14px;"></i>
+          Open PowerShell Window
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="scrollArea">
+    <div class="container">
+      <section id="emptyState" class="empty-state">
+        <div class="empty-icon"><i data-lucide="sparkles" style="width:24px;height:24px;"></i></div>
+        <h1>How can I help with your PC today?</h1>
+        <p>Describe what you want to check, set up, or fix in plain English. Pick a folder or file anytime with one click.</p>
+
+        <div class="starter-grid">
+          <button class="starter-card" data-prompt="Check why my disk space is low and show the top 5 largest folders in my user directory">
+            <div class="starter-icon"><i data-lucide="hard-drive" style="width:18px;height:18px;"></i></div>
+            <div>
+              <div class="starter-title">Check disk space</div>
+              <div class="starter-sub">Find the 5 largest folders taking up storage</div>
+            </div>
+          </button>
+
+          <button class="starter-card" data-prompt="Check why my computer feels slow right now and show the top apps using CPU and memory">
+            <div class="starter-icon"><i data-lucide="gauge" style="width:18px;height:18px;"></i></div>
+            <div>
+              <div class="starter-title">Find what's slowing my PC</div>
+              <div class="starter-sub">See which apps use the most CPU and memory</div>
+            </div>
+          </button>
+
+          <button class="starter-card" data-prompt="Check my Wi-Fi connection quality, IP status, and test if my internet connection is healthy">
+            <div class="starter-icon"><i data-lucide="wifi" style="width:18px;height:18px;"></i></div>
+            <div>
+              <div class="starter-title">Check internet &amp; Wi-Fi</div>
+              <div class="starter-sub">Diagnose slow or dropping network connections</div>
+            </div>
+          </button>
+
+          <button class="starter-card" data-prompt="Show which programs automatically start when Windows turns on">
+            <div class="starter-icon"><i data-lucide="power" style="width:18px;height:18px;"></i></div>
+            <div>
+              <div class="starter-title">Review startup apps</div>
+              <div class="starter-sub">See what launches automatically at sign-in</div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <div id="chat" style="display:flex;flex-direction:column;gap:14px;"></div>
+
+      <div id="progressCard" class="progress-card">
+        <div class="progress-top">
+          <span id="progressDetail" class="progress-detail">Checking your PC...</span>
+          <div class="progress-right">
+            <span id="progressTimer" class="progress-timer">0s</span>
+            <button id="openPsProgBtn" class="btn btn-sm">
+              <i data-lucide="terminal" style="width:13px;height:13px;"></i>
+              Debug
+            </button>
+            <button id="stopProgBtn" class="btn btn-sm btn-danger-outline">
+              <i data-lucide="square" style="width:12px;height:12px;"></i>
+              Stop
+            </button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="progressBar" class="progress-bar indeterminate"></div>
+        </div>
+      </div>
+
+      <div id="skeletonCard" class="skeleton-card">
+        <div class="skeleton-label">
+          <span style="display:inline-flex;align-items:center;gap:8px;">
+            <i data-lucide="loader-circle" style="width:15px;height:15px;"></i>
+            <span id="skeletonText">Working on it...</span>
+          </span>
+          <button id="stopSkelBtn" class="btn btn-sm btn-danger-outline">
+            <i data-lucide="square" style="width:12px;height:12px;"></i>
+            Stop
+          </button>
+        </div>
+        <div class="skel-line"></div>
+        <div class="skel-line w-75"></div>
+        <div class="skel-line w-55"></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <footer>
+    <div class="composer-wrap">
+      <div id="composer" class="composer">
+        <button id="pickFolderBtn" class="icon-btn" title="Choose a folder from your PC">
+          <i data-lucide="folder-open" style="width:18px;height:18px;"></i>
+        </button>
+        <button id="pickFileBtn" class="icon-btn" title="Choose a file from your PC">
+          <i data-lucide="file-plus" style="width:18px;height:18px;"></i>
+        </button>
+        <textarea id="input" rows="1" placeholder="Ask anything about your PC..."></textarea>
+        <button id="sendBtn" class="btn btn-primary">
+          <span>Ask</span>
+          <i data-lucide="arrow-up" style="width:15px;height:15px;"></i>
+        </button>
+      </div>
+      <div class="composer-meta">
+        <span id="inlineError" class="inline-err"></span>
+        <span>Press Enter to send &middot; Shift + Enter for new line</span>
+      </div>
+    </div>
+  </footer>
+
+<script>
+  const scrollArea = document.getElementById('scrollArea');
+  const emptyState = document.getElementById('emptyState');
+  const chat = document.getElementById('chat');
+  const composer = document.getElementById('composer');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  const inlineError = document.getElementById('inlineError');
+  const dot = document.getElementById('dot');
+  const statusText = document.getElementById('statusText');
+  const modeEl = document.getElementById('mode');
+  const thinkingEl = document.getElementById('thinkingLevel');
+  const autoRunEl = document.getElementById('autoRunAll');
+  const advBtn = document.getElementById('advBtn');
+  const advMenu = document.getElementById('advMenu');
+  const usageBtn = document.getElementById('usageBtn');
+  const usageMenu = document.getElementById('usageMenu');
+  const acctTag = document.getElementById('acctTag');
+  const usageMiniBar = document.getElementById('usageMiniBar');
+  const usageMiniFill = document.getElementById('usageMiniFill');
+  const usagePillText = document.getElementById('usagePillText');
+  const usageMenuTitle = document.getElementById('usageMenuTitle');
+  const geminiUsageBody = document.getElementById('geminiUsageBody');
+  const chatgptUsageBody = document.getElementById('chatgptUsageBody');
+  const curLabel = document.getElementById('curLabel');
+  const curPct = document.getElementById('curPct');
+  const curFill = document.getElementById('curFill');
+  const curReset = document.getElementById('curReset');
+  const wkPct = document.getElementById('wkPct');
+  const wkFill = document.getElementById('wkFill');
+  const wkReset = document.getElementById('wkReset');
+  const usageUpdated = document.getElementById('usageUpdated');
+  const slotList = document.getElementById('slotList');
+  const progressCard = document.getElementById('progressCard');
+  const progressDetail = document.getElementById('progressDetail');
+  const progressTimer = document.getElementById('progressTimer');
+  const progressBar = document.getElementById('progressBar');
+  const skeletonCard = document.getElementById('skeletonCard');
+  const skeletonText = document.getElementById('skeletonText');
+  const toasts = document.getElementById('toasts');
+
+  let isConnected = false;
+  let lastUsageAt = null;
+
+  function renderIcons() { if (window.lucide) lucide.createIcons(); }
+  renderIcons();
+
+  function scrollBottom() { scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: 'smooth' }); }
+
+  function showToast(message) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    toasts.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translateY(6px)';
+      el.style.transition = 'opacity 200ms ease, transform 200ms ease';
+      setTimeout(() => el.remove(), 220);
+    }, 2800);
+  }
+
+  function setInlineError(msg) {
+    inlineError.textContent = msg || '';
+    composer.classList.toggle('invalid', Boolean(msg));
+  }
+
+  function resizeInput() {
+    input.style.height = 'auto';
+    const maxH = 180;
+    const nextH = Math.min(input.scrollHeight, maxH);
+    input.style.height = nextH + 'px';
+    input.style.overflowY = input.scrollHeight > maxH ? 'auto' : 'hidden';
+  }
+  input.addEventListener('input', () => {
+    resizeInput();
+    if (inlineError.textContent) setInlineError('');
+  });
+  input.addEventListener('paste', () => requestAnimationFrame(resizeInput));
+
+  // Thinking level selector (High or Medium, never Low)
+  thinkingEl.addEventListener('change', async () => {
+    await fetch('/api/thinking', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level: thinkingEl.value })
+    });
+    showToast(`Thinking level set to ${thinkingEl.value === 'high' ? 'High' : 'Medium'}`);
+  });
+
+  function applyBarStyle(el, pct) {
+    const val = pct ?? 0;
+    el.style.width = val + '%';
+    el.classList.remove('warn', 'high');
+    if (val >= 90) el.classList.add('high');
+    else if (val >= 75) el.classList.add('warn');
+  }
+
+  function formatAgo(ts) {
+    if (!ts) return 'Not updated yet';
+    const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (sec < 15) return 'Updated just now';
+    if (sec < 60) return `Updated ${sec}s ago`;
+    return `Updated ${Math.floor(sec / 60)}m ago`;
+  }
+
+  function renderAccountState(state) {
+    acctTag.textContent = state.activeLabel;
+    thinkingEl.value = state.thinkingLevel === 'medium' ? 'medium' : 'high';
+
+    slotList.innerHTML = '';
+    for (const s of state.slots) {
+      const row = document.createElement('div');
+      row.className = 'slot-row' + (s.id === state.activeSlotId ? ' active' : '');
+
+      const left = document.createElement('div');
+      left.className = 'slot-info';
+      const baseStatus = s.limited ? 'At limit' : (s.currentPct !== null ? `${s.currentPct}% used` : (s.ready ? 'Signed in' : 'Not signed in'));
+      const statusStr = s.email ? `${baseStatus} · ${s.email}` : baseStatus;
+      const nameEl = document.createElement('div');
+      nameEl.className = 'slot-name';
+      nameEl.textContent = s.label;
+      const metaEl = document.createElement('div');
+      metaEl.className = 'slot-meta';
+      metaEl.textContent = statusStr;
+      if (s.email) metaEl.title = s.email;
+      left.appendChild(nameEl);
+      left.appendChild(metaEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'slot-actions';
+
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm';
+      btn.textContent = s.id === state.activeSlotId ? 'Active' : (s.ready ? 'Use' : 'Sign in');
+      btn.disabled = s.id === state.activeSlotId;
+      btn.onclick = async () => {
+        closePopovers();
+        showToast(`Switching to ${s.label}...`);
+        await fetch('/api/switch-slot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slotId: s.id })
+        });
+      };
+
+      const signOutBtn = document.createElement('button');
+      signOutBtn.className = 'btn btn-sm btn-danger-outline';
+      signOutBtn.textContent = 'Sign out';
+      signOutBtn.disabled = !s.ready;
+      signOutBtn.title = s.ready ? `Sign out of ${s.label}` : 'Not signed in';
+      signOutBtn.onclick = async () => {
+        closePopovers();
+        showToast(`Signing out of ${s.label}...`);
+        await fetch('/api/signout-slot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slotId: s.id })
+        });
+      };
+
+      actions.appendChild(btn);
+      actions.appendChild(signOutBtn);
+
+      row.appendChild(left);
+      row.appendChild(actions);
+      slotList.appendChild(row);
+    }
+  }
+
+  function renderUsage(u) {
+    if (u.slotLabel) {
+      acctTag.textContent = u.slotLabel;
+      usageMenuTitle.textContent = `${u.slotLabel} Usage`;
+    }
+
+    curLabel.textContent = u.provider === 'chatgpt' ? '5-hour limit' : 'Current usage';
+    usageMiniBar.style.display = 'block';
+    geminiUsageBody.style.display = 'flex';
+    chatgptUsageBody.style.display = 'none';
+
+    if (u.updatedAt) lastUsageAt = u.updatedAt;
+
+    if (u.current && u.current.percent !== null) {
+      curPct.textContent = `${u.current.percent}% used`;
+      applyBarStyle(curFill, u.current.percent);
+      applyBarStyle(usageMiniFill, u.current.percent);
+      curReset.textContent = u.current.reset || 'Active limit';
+    } else {
+      curPct.textContent = u.loading ? 'Checking...' : '--';
+      applyBarStyle(curFill, 0);
+      applyBarStyle(usageMiniFill, 0);
+      curReset.textContent = u.error || (u.loading ? 'Loading...' : 'Unavailable');
+    }
+
+    if (u.weekly && u.weekly.percent !== null) {
+      wkPct.textContent = `${u.weekly.percent}% used`;
+      applyBarStyle(wkFill, u.weekly.percent);
+      wkReset.textContent = u.weekly.reset || 'Weekly window';
+    } else {
+      wkPct.textContent = u.loading ? 'Checking...' : '--';
+      applyBarStyle(wkFill, 0);
+      wkReset.textContent = u.error || (u.loading ? 'Loading...' : 'Unavailable');
+    }
+
+    if (u.current && u.current.percent !== null) {
+      const wkPart = (u.weekly && u.weekly.percent !== null)
+        ? ` <span class="usage-sep">&middot;</span> <span class="usage-muted">${u.weekly.percent}% wk</span>`
+        : '';
+      usagePillText.innerHTML = `${u.current.percent}%${wkPart}`;
+    } else if (u.limited) {
+      usagePillText.textContent = 'Limit hit';
+    } else if (u.loading) {
+      usagePillText.textContent = '...';
+    } else {
+      usagePillText.textContent = '--';
+    }
+
+    usageUpdated.textContent = u.loading ? 'Updating...' : formatAgo(lastUsageAt);
+  }
+
+  setInterval(() => {
+    if (lastUsageAt && !usageUpdated.textContent.startsWith('Updating') && geminiUsageBody.style.display !== 'none') {
+      usageUpdated.textContent = formatAgo(lastUsageAt);
+    }
+  }, 15000);
+
+  document.getElementById('refreshUsageBtn').onclick = async () => {
+    await fetch('/api/usage/refresh', { method: 'POST' });
+    showToast('Refreshing usage limits...');
+  };
+
+  function closePopovers() {
+    advMenu.classList.remove('open');
+    usageMenu.classList.remove('open');
+    advBtn.setAttribute('aria-expanded', 'false');
+    usageBtn.setAttribute('aria-expanded', 'false');
+  }
+  advBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const wasOpen = advMenu.classList.contains('open');
+    closePopovers();
+    if (!wasOpen) { advMenu.classList.add('open'); advBtn.setAttribute('aria-expanded', 'true'); }
+  });
+  usageBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const wasOpen = usageMenu.classList.contains('open');
+    closePopovers();
+    if (!wasOpen) { usageMenu.classList.add('open'); usageBtn.setAttribute('aria-expanded', 'true'); }
+  });
+  document.addEventListener('click', (e) => {
+    if (!advMenu.contains(e.target) && !usageMenu.contains(e.target) && e.target !== advBtn && e.target !== usageBtn) {
+      closePopovers();
+    }
+  });
+
+  async function pickIntoInput(type) {
+    const res = await fetch('/api/pick', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, title: type === 'file' ? 'Choose a file' : 'Choose a folder' })
+    });
+    const data = await res.json();
+    if (data.path) {
+      const sep = input.value && !input.value.endsWith(' ') ? ' ' : '';
+      input.value += `${sep}"${data.path}"`;
+      resizeInput();
+      input.focus();
+      showToast(`Added ${type} path`);
+    }
+  }
+  document.getElementById('pickFolderBtn').onclick = () => pickIntoInput('folder');
+  document.getElementById('pickFileBtn').onclick = () => pickIntoInput('file');
+
+  document.querySelectorAll('.starter-card').forEach(card => {
+    card.addEventListener('click', () => {
+      input.value = card.dataset.prompt;
+      resizeInput();
+      send();
+    });
+  });
+
+  function hideEmptyState() { emptyState.style.display = 'none'; }
+
+  function addMsg(cls, text, html, pickers = [], suggestions = []) {
+    hideEmptyState();
+    const div = document.createElement('div');
+    if (cls === 'ai' && html) {
+      div.className = 'msg ai';
+      div.innerHTML = html;
+    } else if (cls === 'error') {
+      div.className = 'msg error';
+      div.innerHTML = '<i data-lucide="alert-circle" style="width:18px;height:18px;flex-shrink:0;"></i><span></span>';
+      div.querySelector('span').textContent = text;
+    } else {
+      div.className = 'msg ' + cls + (cls === 'ai' ? ' plain' : '');
+      div.textContent = text;
+    }
+
+    if (cls === 'ai' && pickers.length > 0) {
+      const row = document.createElement('div');
+      row.className = 'picker-row';
+      for (const p of pickers) {
+        const b = document.createElement('button');
+        b.className = 'btn btn-primary';
+        b.innerHTML = `<i data-lucide="${p.type === 'file' ? 'file-search' : 'folder-open'}" style="width:15px;height:15px;"></i><span></span>`;
+        b.querySelector('span').textContent = p.label;
+        b.onclick = async () => {
+          b.disabled = true;
+          const res = await fetch('/api/pick', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: p.type, title: p.label })
+          });
+          const data = await res.json();
+          b.disabled = false;
+          if (data.path) {
+            input.value = `Selected ${p.type} for "${p.label}": "${data.path}". Please continue.`;
+            resizeInput();
+            send();
+          }
+        };
+        row.appendChild(b);
+      }
+      div.appendChild(row);
+    }
+
+    chat.appendChild(div);
+
+    if (cls === 'ai' && suggestions.length > 0) {
+      const sRow = document.createElement('div');
+      sRow.className = 'suggestions-row';
+      for (const s of suggestions) {
+        const chip = document.createElement('button');
+        chip.className = 'chip-btn';
+        chip.innerHTML = '<i data-lucide="corner-down-right" style="width:13px;height:13px;"></i><span></span>';
+        chip.querySelector('span').textContent = s;
+        chip.onclick = () => {
+          sRow.remove();
+          input.value = s;
+          resizeInput();
+          send();
+        };
+        sRow.appendChild(chip);
+      }
+      chat.appendChild(sRow);
+    }
+
+    renderIcons();
+    scrollBottom();
+  }
+
+  async function openPowerShell() {
+    await fetch('/api/open-ps', { method: 'POST' });
+    closePopovers();
+    showToast('Opened PowerShell debug window');
+  }
+  document.getElementById('openPsHeaderBtn').onclick = openPowerShell;
+  document.getElementById('openPsProgBtn').onclick = openPowerShell;
+
+  async function stopCurrentTask() {
+    const res = await fetch('/api/stop', { method: 'POST' });
+    const data = await res.json();
+    showToast(data.pid ? `Stopping task (PID ${data.pid})...` : 'Stopping task...');
+  }
+  document.getElementById('stopProgBtn').onclick = stopCurrentTask;
+  document.getElementById('stopSkelBtn').onclick = stopCurrentTask;
+
+  const es = new EventSource('/events');
+  es.addEventListener('status', e => {
+    const d = JSON.parse(e.data);
+    isConnected = d.state === 'ready';
+    statusText.textContent = d.state === 'ready' ? 'Ready' : d.text;
+    dot.className = 'status-dot ' + (d.state === 'ready' ? 'ready' : d.state === 'error' ? 'error' : '');
+  });
+
+  es.addEventListener('account_state', e => renderAccountState(JSON.parse(e.data)));
+  es.addEventListener('usage', e => renderUsage(JSON.parse(e.data)));
+  es.addEventListener('toast', e => showToast(JSON.parse(e.data).text));
+
+  es.addEventListener('activity', e => {
+    const text = JSON.parse(e.data).text;
+    if (text) {
+      skeletonText.textContent = text;
+      skeletonCard.classList.add('active');
+      scrollBottom();
+    } else {
+      skeletonCard.classList.remove('active');
+    }
+  });
+
+  es.addEventListener('progress', e => {
+    const d = JSON.parse(e.data);
+    if (!d.active) {
+      progressCard.classList.remove('active');
+      return;
+    }
+    skeletonCard.classList.remove('active');
+    progressCard.classList.add('active');
+    progressDetail.textContent = d.detail || 'Checking your PC...';
+    progressTimer.textContent = (d.pid ? `PID ${d.pid} · ` : '') + (d.percent !== null ? `${d.percent}% · ` : '') + `${d.elapsed}s`;
+
+    if (d.percent !== null) {
+      progressBar.classList.remove('indeterminate');
+      progressBar.style.width = d.percent + '%';
+    } else {
+      progressBar.classList.add('indeterminate');
+      progressBar.style.width = '35%';
+    }
+    scrollBottom();
+  });
+
+  es.addEventListener('script_ran', e => {
+    hideEmptyState();
+    const d = JSON.parse(e.data);
+    const det = document.createElement('details');
+    det.className = 'step';
+
+    const ok = d.result.exitCode === 0;
+    const sum = document.createElement('summary');
+    sum.innerHTML = `
+      <span class="step-badge ${ok ? '' : 'err'}">${ok ? 'Completed' : 'Notice'}</span>
+      <span>${d.risky ? 'Applied PC change' : 'PC check completed'}</span>
+      <span style="margin-left:auto;color:var(--text-muted);font-size:12px;">View technical details</span>
+    `;
+
+    const pre = document.createElement('pre');
+    pre.textContent = `--- SCRIPT ---\n${d.script}\n\n--- OUTPUT ---\n${d.result.stdout || '(none)'}` +
+      (d.result.stderr ? `\n\n--- ERRORS ---\n${d.result.stderr}` : '');
+
+    det.appendChild(sum);
+    det.appendChild(pre);
+    chat.appendChild(det);
+    scrollBottom();
+  });
+
+  // Inline Yes/No onboarding card when an account reaches 100%
+  es.addEventListener('question_needed', e => {
+    hideEmptyState();
+    skeletonCard.classList.remove('active');
+    const d = JSON.parse(e.data);
+
+    const box = document.createElement('div');
+    box.className = 'question-card';
+    box.innerHTML = `
+      <div class="approval-head">
+        <i data-lucide="arrow-right-left" style="width:18px;height:18px;"></i>
+        <span></span>
+      </div>
+      <p class="approval-desc"></p>
+      <div class="approval-btns">
+        <button class="btn btn-primary btn-yes"></button>
+        <button class="btn btn-no"></button>
+      </div>
+    `;
+    box.querySelector('.approval-head span').textContent = d.title;
+    box.querySelector('.approval-desc').textContent = d.message;
+    const yesBtn = box.querySelector('.btn-yes');
+    const noBtn = box.querySelector('.btn-no');
+    yesBtn.textContent = d.yesLabel || 'Yes';
+    noBtn.textContent = d.noLabel || 'No';
+
+    const reply = async (answer) => {
+      yesBtn.disabled = noBtn.disabled = true;
+      await fetch('/api/question', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answer })
+      });
+      box.remove();
+    };
+    yesBtn.onclick = () => reply(true);
+    noBtn.onclick = () => reply(false);
+
+    chat.appendChild(box);
+    renderIcons();
+    scrollBottom();
+  });
+
+  es.addEventListener('approval_needed', e => {
+    hideEmptyState();
+    skeletonCard.classList.remove('active');
+    const d = JSON.parse(e.data);
+
+    const box = document.createElement('div');
+    box.className = 'approval';
+    box.innerHTML = `
+      <div class="approval-head">
+        <i data-lucide="shield-alert" style="width:18px;height:18px;"></i>
+        <span>Permission needed before changing your PC</span>
+      </div>
+      <p class="approval-desc">This step will modify settings or remove files on your computer. Review it below or skip if you'd rather not make changes.</p>
+      <details>
+        <summary>Inspect exact PowerShell command</summary>
+        <pre></pre>
+      </details>
+      <div class="approval-btns">
+        <button class="btn btn-primary btn-approve">Allow &amp; Run</button>
+        <button class="btn btn-danger-outline btn-skip">Don't Run</button>
+      </div>
+    `;
+    box.querySelector('pre').textContent = d.script;
+
+    const ok = box.querySelector('.btn-approve');
+    const no = box.querySelector('.btn-skip');
+    const respond = async (approved) => {
+      ok.disabled = no.disabled = true;
+      await fetch('/api/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approved })
+      });
+      box.remove();
+      showToast(approved ? 'Running approved change...' : 'Skipped change');
+    };
+    ok.onclick = () => respond(true);
+    no.onclick = () => respond(false);
+
+    chat.appendChild(box);
+    renderIcons();
+    scrollBottom();
+  });
+
+  es.addEventListener('assistant_message', e => {
+    const d = JSON.parse(e.data);
+    addMsg('ai', d.text, d.html, d.pickers || [], d.suggestions || []);
+  });
+
+  es.addEventListener('error_msg', e => {
+    addMsg('error', JSON.parse(e.data).text);
+  });
+
+  es.addEventListener('done', () => {
+    skeletonCard.classList.remove('active');
+    progressCard.classList.remove('active');
+    sendBtn.disabled = false;
+    input.focus();
+  });
+
+  async function send() {
+    const text = input.value.trim();
+    if (!text) {
+      setInlineError('Type a question or pick one of the options above.');
+      input.focus();
+      return;
+    }
+    if (!isConnected) {
+      setInlineError('Still connecting — please wait a second.');
+      return;
+    }
+
+    setInlineError('');
+    addMsg('user', text);
+    input.value = '';
+    resizeInput();
+    sendBtn.disabled = true;
+
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text,
+        mode: modeEl.value,
+        autoRunAll: autoRunEl.checked
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      addMsg('error', data.error);
+      sendBtn.disabled = false;
+    }
+  }
+
+  sendBtn.onclick = send;
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  });
+
+  document.getElementById('newBtn').onclick = async () => {
+    await fetch('/api/new', { method: 'POST' });
+    chat.innerHTML = '';
+    emptyState.style.display = 'block';
+    showToast('Started a new conversation');
+    input.focus();
+  };
+</script>
+</body>
+</html>

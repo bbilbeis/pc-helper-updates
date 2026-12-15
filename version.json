@@ -1,0 +1,12 @@
+{
+    "version":  "1.0.0",
+    "baseUrl":  "https://raw.githubusercontent.com/bbilbeis/pc-helper-updates/main",
+    "files":  [
+                  "server.js",
+                  "ui.html",
+                  "package.json",
+                  "package-lock.json",
+                  "launch.vbs",
+                  "updater.js"
+              ]
+}
