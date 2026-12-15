@@ -1305,8 +1305,7 @@ async function getResponses(p, provider) {
   return await p.evaluate((prov) => {
     const cleanCodeText = (raw) => {
       if (!raw) return '';
-      let text = raw.replace(/\u200B/g, '').replace(/\r\n/g, '\n').trim();
-      const lines = text.split('\n');
+      const lines = raw.replace(/\u200B/g, '').replace(/\r\n/g, '\n').trim().split('\n');
       while (lines.length > 1 && /^(powershell|ps1|pwsh|bash|sh|cmd|copy|copy code|edit|run)$/i.test(lines[0].trim())) {
         lines.shift();
       }
@@ -1324,7 +1323,6 @@ async function getResponses(p, provider) {
         }
       };
 
-      // 1. CodeMirror 6 blocks (used by current ChatGPT UI)
       root.querySelectorAll('.cm-content').forEach(cm => {
         const lineEls = cm.querySelectorAll('.cm-line');
         if (lineEls.length > 0) {
@@ -1334,13 +1332,11 @@ async function getResponses(p, provider) {
         }
       });
 
-      // 2. Standard <pre><code> blocks (Gemini & classic ChatGPT)
       root.querySelectorAll('pre code, code-block code').forEach(code => {
         if (code.closest('.cm-content')) return;
         add(code.innerText || code.textContent || '');
       });
 
-      // 3. Fallback <pre> blocks that had neither .cm-content nor <code>
       root.querySelectorAll('pre').forEach(pre => {
         if (pre.querySelector('.cm-content, code')) return;
         const clone = pre.cloneNode(true);
@@ -1355,9 +1351,18 @@ async function getResponses(p, provider) {
     if (prov === 'chatgpt') {
       nodes = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
       if (nodes.length === 0) {
-        nodes = [...document.querySelectorAll('article[data-testid^="conversation-turn-"]')]
-          .filter(a => !a.querySelector('[data-message-author-role="user"]'))
-          .map(a => a.querySelector('.markdown, [class*="markdown"]') || a);
+        nodes = [...document.querySelectorAll('[data-turn="assistant"]')];
+      }
+      if (nodes.length === 0) {
+        nodes = [...document.querySelectorAll('[data-testid^="conversation-turn-"]')]
+          .filter(el =>
+            !el.querySelector('[data-message-author-role="user"], [data-turn="user"]') &&
+            !/^you said:/i.test((el.innerText || '').trim())
+          );
+      }
+      if (nodes.length === 0) {
+        nodes = [...document.querySelectorAll('main .markdown, main .prose, main [class*="markdown"]')]
+          .filter(el => !el.closest('[data-message-author-role="user"], [data-turn="user"]'));
       }
     } else {
       nodes = [...document.querySelectorAll('model-response')];
@@ -1368,12 +1373,13 @@ async function getResponses(p, provider) {
 
     const items = nodes.map(el => {
       const contentEl = prov === 'chatgpt'
-        ? (el.querySelector('.markdown, [class*="markdown"]') || el)
+        ? (el.querySelector('.markdown, .prose, [class*="markdown"]') || el)
         : (el.querySelector('message-content, .markdown') || el);
 
-      const text = (contentEl.innerText || '').trim();
-      const html = contentEl.innerHTML || '';
       const codeBlocks = extractCodeBlocks(el);
+      const rawText = (contentEl.innerText || '').trim();
+      const text = rawText || codeBlocks.join('\n');
+      const html = contentEl.innerHTML || '';
       const suggestions = [...el.querySelectorAll('button.suggestion-chip, [data-test-id="suggestion-chip"]')]
         .map(b => (b.innerText || '').trim())
         .filter(Boolean);
@@ -1387,14 +1393,23 @@ async function getResponses(p, provider) {
 
 async function isGenerating(p, provider) {
   return await p.evaluate((prov) => {
+    const isVisibleBtn = (b) => {
+      if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return false;
+      const rect = b.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      const style = window.getComputedStyle(b);
+      if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity || '1') < 0.05) return false;
+      return true;
+    };
+
     if (prov === 'chatgpt') {
       const stop = document.querySelector('button[data-testid="stop-button"]');
-      if (stop && stop.getBoundingClientRect().width > 0) return true;
+      if (isVisibleBtn(stop)) return true;
     }
     const stopBtn = [...document.querySelectorAll('button')].find(b => {
-      const label = (b.getAttribute('aria-label') || b.innerText || '').toLowerCase();
-      const rect = b.getBoundingClientRect();
-      return rect.width > 0 && (
+      if (!isVisibleBtn(b)) return false;
+      const label = (b.getAttribute('aria-label') || b.innerText || '').trim().toLowerCase();
+      return (
         label.includes('stop response') ||
         label.includes('stop generating') ||
         label.includes('stop streaming') ||
@@ -1415,9 +1430,13 @@ async function sendPromptToSlot(slotId, promptText) {
     st.thinkingApplied = true;
   }
 
+  const makeSig = (item) => item
+    ? `${item.text || ''}\n---CODE---\n${(item.codeBlocks || []).join('\n')}`
+    : '';
+
   const before = await getResponses(p, slot.provider);
   const beforeCount = before.items.length;
-  const beforeLast = before.items[beforeCount - 1]?.text || '';
+  const beforeSig = makeSig(before.items[beforeCount - 1]);
 
   const input = await findInputBox(p, slot.provider);
   if (!input) throw new Error(`Could not locate input box on ${slot.label}.`);
@@ -1446,6 +1465,7 @@ async function sendPromptToSlot(slotId, promptText) {
   }
 
   let latestItem = { text: '', html: '', codeBlocks: [], suggestions: [] };
+  let latestSig = '';
   let stableTicks = 0;
   const start = Date.now();
   let lastActivityAt = Date.now();
@@ -1458,30 +1478,33 @@ async function sendPromptToSlot(slotId, promptText) {
     const current = await getResponses(p, slot.provider);
     const generating = await isGenerating(p, slot.provider);
     const candidate = current.items[current.items.length - 1];
-
-    if (generating) lastActivityAt = Date.now();
+    const candSig = makeSig(candidate);
 
     const newItemArrived =
       current.items.length > beforeCount ||
-      (candidate && candidate.text !== beforeLast);
+      (candidate && candSig !== beforeSig);
 
     if (newItemArrived && candidate) {
-      if (candidate.text !== latestItem.text) {
+      if (candSig !== latestSig) {
         latestItem = candidate;
+        latestSig = candSig;
         stableTicks = 0;
         lastActivityAt = Date.now();
-      } else if (candidate.text.length > 0 && !generating) {
+      } else if (candidate.text.length > 0 || (candidate.codeBlocks && candidate.codeBlocks.length > 0)) {
         stableTicks++;
-        if (stableTicks >= 5) return candidate;
+        // Finish quickly once Stop button is gone, or after ~15s of zero changes if Stop button is stuck
+        if (!generating && stableTicks >= 4) return candidate;
+        if (generating && stableTicks >= 38) return candidate;
       }
-    } else if (!generating && (Date.now() - start > 5000)) {
-      // Check if a rate-limit banner blocked sending
-      if (await checkPageForLimitBanner(p, slot.provider)) {
-        st.limited = true;
-        return { text: '', html: '', codeBlocks: [], suggestions: [], hitLimit: true };
+    } else {
+      if (generating) lastActivityAt = Date.now();
+      if (!generating && (Date.now() - start > 5000)) {
+        if (await checkPageForLimitBanner(p, slot.provider)) {
+          st.limited = true;
+          return { text: '', html: '', codeBlocks: [], suggestions: [], hitLimit: true };
+        }
+        if (Date.now() - lastActivityAt > 90000) break;
       }
-      // Only break if completely idle (not generating & no output at all) for 90s
-      if (Date.now() - lastActivityAt > 90000) break;
     }
   }
 
