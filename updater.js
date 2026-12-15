@@ -13,6 +13,8 @@ function log(msg) {
 }
 
 function isNewer(remoteVer, localVer) {
+  // Migrate 1.0.x to 0.x pre-1.0 versioning once
+  if (/^1\.0\./.test(String(localVer)) && /^0\./.test(String(remoteVer))) return true;
   const a = String(remoteVer || '0').split('.').map(n => parseInt(n, 10) || 0);
   const b = String(localVer || '0').split('.').map(n => parseInt(n, 10) || 0);
   const len = Math.max(a.length, b.length);
