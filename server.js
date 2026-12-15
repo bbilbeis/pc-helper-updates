@@ -1303,131 +1303,85 @@ async function ensureAvailableSlot() {
 
 async function getResponses(p, provider) {
   return await p.evaluate((prov) => {
-    const ignoredBtnRx = /^(copy|copy code|good response|bad response|share|share & export|more|more options|listen|modify response|show drafts|hide drafts|regenerate|redo|stop|export to docs|export to sheets|double-check response|sources|close|menu|thumbs up|thumbs down|report|flag|edit|retry|show thinking|hide thinking|read aloud|switch model)$/i;
-
-    function extractSuggestions(node) {
-      if (prov === 'chatgpt') return [];
-      const container = node.closest('model-response') || node.parentElement || node;
-      const scopeNodes = [container];
-      if (container.nextElementSibling && !container.nextElementSibling.matches('model-response, user-query')) {
-        scopeNodes.push(container.nextElementSibling);
+    const cleanCodeText = (raw) => {
+      if (!raw) return '';
+      let text = raw.replace(/\u200B/g, '').replace(/\r\n/g, '\n').trim();
+      const lines = text.split('\n');
+      while (lines.length > 1 && /^(powershell|ps1|pwsh|bash|sh|cmd|copy|copy code|edit|run)$/i.test(lines[0].trim())) {
+        lines.shift();
       }
+      return lines.join('\n').trim();
+    };
 
-      const found = [];
+    const extractCodeBlocks = (root) => {
+      const blocks = [];
       const seen = new Set();
-
-      for (const scope of scopeNodes) {
-        const candidates = scope.querySelectorAll(
-          'button, [role="button"], .suggestion-chip, [class*="elicitation"] button, [class*="follow-up"] button, [class*="chip"]'
-        );
-        for (const el of candidates) {
-          if (el.closest('code-block, pre, message-actions, .response-footer, .buttons-container, .code-block-decoration')) continue;
-          const label = (el.innerText || '').replace(/\s+/g, ' ').trim();
-          const aria = (el.getAttribute('aria-label') || '').trim();
-          if (!label || label.length < 3 || label.length > 130) continue;
-          if (ignoredBtnRx.test(label) || ignoredBtnRx.test(aria)) continue;
-          if (/^(copy|share|export|good|bad|more|listen|show|hide|modify|redo|retry)/i.test(aria)) continue;
-          if (seen.has(label)) continue;
-          seen.add(label);
-          found.push(label);
-        }
-      }
-      return found.slice(0, 4);
-    }
-
-    function sanitizeNode(rootEl) {
-      const clone = rootEl.cloneNode(true);
-      const removeSel = [
-        'script', 'style', 'iframe', 'svg', 'button', 'mat-icon',
-        '.code-block-decoration', '.buttons', '.table-footer',
-        '[aria-hidden="true"]', 'response-element-footer',
-        '[class*="elicitation"]', '[class*="follow-up"]', '[class*="suggestion"]'
-      ].join(',');
-      clone.querySelectorAll(removeSel).forEach(el => el.remove());
-
-      const allowedTags = new Set([
-        'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'P', 'BR',
-        'STRONG', 'B', 'EM', 'I', 'U', 'S',
-        'UL', 'OL', 'LI',
-        'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD',
-        'PRE', 'CODE', 'BLOCKQUOTE', 'HR', 'A', 'DIV', 'SPAN'
-      ]);
-
-      const walk = (el) => {
-        for (const child of [...el.children]) {
-          walk(child);
-          if (!allowedTags.has(child.tagName)) {
-            while (child.firstChild) child.parentNode.insertBefore(child.firstChild, child);
-            child.remove();
-            continue;
-          }
-          for (const attr of [...child.attributes]) {
-            const name = attr.name.toLowerCase();
-            if (child.tagName === 'A' && name === 'href' && /^https?:\/\//i.test(attr.value)) {
-              child.setAttribute('target', '_blank');
-              child.setAttribute('rel', 'noopener noreferrer');
-              continue;
-            }
-            if ((child.tagName === 'TD' || child.tagName === 'TH') && (name === 'colspan' || name === 'rowspan')) {
-              continue;
-            }
-            child.removeAttribute(attr.name);
-          }
+      const add = (txt) => {
+        const cleaned = cleanCodeText(txt);
+        if (cleaned && !seen.has(cleaned)) {
+          seen.add(cleaned);
+          blocks.push(cleaned);
         }
       };
-      walk(clone);
-      return clone.innerHTML.trim();
+
+      // 1. CodeMirror 6 blocks (used by current ChatGPT UI)
+      root.querySelectorAll('.cm-content').forEach(cm => {
+        const lineEls = cm.querySelectorAll('.cm-line');
+        if (lineEls.length > 0) {
+          add([...lineEls].map(l => l.innerText || l.textContent || '').join('\n'));
+        } else {
+          add(cm.innerText || cm.textContent || '');
+        }
+      });
+
+      // 2. Standard <pre><code> blocks (Gemini & classic ChatGPT)
+      root.querySelectorAll('pre code, code-block code').forEach(code => {
+        if (code.closest('.cm-content')) return;
+        add(code.innerText || code.textContent || '');
+      });
+
+      // 3. Fallback <pre> blocks that had neither .cm-content nor <code>
+      root.querySelectorAll('pre').forEach(pre => {
+        if (pre.querySelector('.cm-content, code')) return;
+        const clone = pre.cloneNode(true);
+        clone.querySelectorAll('button, [role="button"], svg').forEach(b => b.remove());
+        add(clone.innerText || clone.textContent || '');
+      });
+
+      return blocks;
+    };
+
+    let nodes = [];
+    if (prov === 'chatgpt') {
+      nodes = [...document.querySelectorAll('[data-message-author-role="assistant"]')];
+      if (nodes.length === 0) {
+        nodes = [...document.querySelectorAll('article[data-testid^="conversation-turn-"]')]
+          .filter(a => !a.querySelector('[data-message-author-role="user"]'))
+          .map(a => a.querySelector('.markdown, [class*="markdown"]') || a);
+      }
+    } else {
+      nodes = [...document.querySelectorAll('model-response')];
+      if (nodes.length === 0) {
+        nodes = [...document.querySelectorAll('message-content, .model-response-text')];
+      }
     }
 
-    const strategies = prov === 'chatgpt'
-      ? [
-          '[data-message-author-role="assistant"] .markdown',
-          '[data-message-author-role="assistant"]',
-          'article[data-testid^="conversation-turn-"] .markdown'
-        ]
-      : [
-          'model-response .markdown',
-          'model-response message-content',
-          'model-response',
-          '[data-message-author-role="model"]',
-          'message-content'
-        ];
+    const items = nodes.map(el => {
+      const contentEl = prov === 'chatgpt'
+        ? (el.querySelector('.markdown, [class*="markdown"]') || el)
+        : (el.querySelector('message-content, .markdown') || el);
 
-    for (const sel of strategies) {
-      const nodes = [...document.querySelectorAll(sel)]
-        .map(n => {
-          const text = (n.innerText || '').trim();
-          const seen = new Set();
-          const codeBlocks = [];
+      const text = (contentEl.innerText || '').trim();
+      const html = contentEl.innerHTML || '';
+      const codeBlocks = extractCodeBlocks(el);
+      const suggestions = [...el.querySelectorAll('button.suggestion-chip, [data-test-id="suggestion-chip"]')]
+        .map(b => (b.innerText || '').trim())
+        .filter(Boolean);
 
-          for (const block of n.querySelectorAll('code-block, pre')) {
-            const codeEl = block.querySelector('pre code') || block.querySelector('code') || block;
-            const code = (codeEl.innerText || '').trim();
-            if (!code || seen.has(code)) continue;
-            seen.add(code);
+      return { text, html, codeBlocks, suggestions };
+    }).filter(item => item.text.length > 0 || item.codeBlocks.length > 0);
 
-            let lang = '';
-            const cls = (codeEl.className || '').match(/language-([a-z0-9_-]+)/i);
-            if (cls) lang = cls[1].toLowerCase();
-            if (!lang) {
-              const headerEl = block.querySelector('.code-block-decoration, [class*="header"], span');
-              lang = (headerEl && !codeEl.contains(headerEl) ? headerEl.innerText : '').trim().toLowerCase();
-            }
-            codeBlocks.push({ code, lang });
-          }
-
-          const suggestions = text ? extractSuggestions(n) : [];
-          const html = text ? sanitizeNode(n) : '';
-          return { text, html, codeBlocks, suggestions };
-        })
-        .filter(item => item.text.length > 0);
-
-      if (nodes.length > 0) return { strategy: sel, items: nodes };
-    }
-
-    const main = document.querySelector('main') || document.body;
-    const text = (main.innerText || '').trim();
-    return { strategy: 'main-fallback', items: text ? [{ text, html: '', codeBlocks: [], suggestions: [] }] : [] };
+    return { items };
   }, provider);
 }
 
@@ -1664,14 +1618,41 @@ function isValidPowerShell(scriptText) {
 }
 
 async function findBestPowerShellScript(replyObj) {
-  const candidates = (replyObj.codeBlocks || []).filter(looksLikePowerShell);
-  const valid = [];
-  for (const c of candidates) {
-    if (await isValidPowerShell(c.code)) valid.push(c.code);
+  const candidates = [];
+  const seen = new Set();
+  const pushCandidate = (raw) => {
+    let txt = typeof raw === 'string' ? raw : (raw && (raw.code || raw.text) ? String(raw.code || raw.text) : '');
+    txt = txt.replace(/\u200B/g, '').replace(/\r\n/g, '\n').trim();
+    const lines = txt.split('\n');
+    while (lines.length > 1 && /^(powershell|ps1|pwsh|copy|copy code)$/i.test(lines[0].trim())) {
+      lines.shift();
+    }
+    const clean = lines.join('\n').trim();
+    if (clean.length >= 4 && !seen.has(clean)) {
+      seen.add(clean);
+      candidates.push(clean);
+    }
+  };
+
+  if (replyObj && Array.isArray(replyObj.codeBlocks)) {
+    for (const cb of replyObj.codeBlocks) pushCandidate(cb);
   }
-  if (valid.length === 0) return null;
-  valid.sort((a, b) => b.length - a.length);
-  return valid[0];
+
+  // Fallback: extract fenced ```powershell ... ``` blocks from plain text if DOM missed them
+  if (replyObj && typeof replyObj.text === 'string') {
+    const fenceRe = /```(?:powershell|ps1|pwsh)?\s*\n([\s\S]*?)```/gi;
+    let m;
+    while ((m = fenceRe.exec(replyObj.text)) !== null) {
+      pushCandidate(m[1]);
+    }
+  }
+
+  // Prefer the longest valid PowerShell script first
+  candidates.sort((a, b) => b.length - a.length);
+  for (const script of candidates) {
+    if (await isValidPowerShell(script)) return script;
+  }
+  return null;
 }
 
 function isRiskyScript(scriptText) {
